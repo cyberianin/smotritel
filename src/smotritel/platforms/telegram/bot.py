@@ -32,10 +32,10 @@ from smotritel.platforms.formatting import (
 
 log = logging.getLogger(__name__)
 
-STATUS_BTN = "рџ“Љ Status"
-DOCKER_BTN = "рџ“¦ Docker"
-UNBAN_BTN = "рџ”“ Unban F2B"
-LOGS_BTN = "рџ“‹ Logs"
+STATUS_BTN = '📊 Status'
+DOCKER_BTN = '📦 Docker'
+UNBAN_BTN = '🔓 Unban F2B'
+LOGS_BTN = '📋 Logs'
 SERVER_BTN = "Server"
 SELECT_SERVER_BTN = "Select server"
 
@@ -71,10 +71,10 @@ class TelegramPlatform:
                 title = f"{self.i18n.get('scheduled_report_title')}: {self._status_title(status_data.host_name)}"
                 parts.append(format_system_status_html(title, status_data))
             except TargetUnavailable:
-                parts.append(f"<b>{server_id}</b>\n\n? server unavailable")
+                parts.append(f"<b>{server_id}</b>\n\n❌ server unavailable")
             except Exception as exc:
                 log.exception("Failed to collect scheduled Telegram report for %s", server_id)
-                parts.append(f"<b>{server_id}</b>\n\n? {exc}")
+                parts.append(f"<b>{server_id}</b>\n\n❌ {exc}")
         text = "\n\n------\n\n".join(parts)
         for admin_id in self.settings.tg_admin_ids:
             try:
@@ -164,7 +164,7 @@ class TelegramPlatform:
         try:
             containers = await self.core.containers(user_key)
         except TargetUnavailable:
-            await msg.edit_text("? server unavailable")
+            await msg.edit_text("❌ server unavailable")
             return None
         except Exception as exc:
             log.exception("Docker status failed")
@@ -239,7 +239,7 @@ class TelegramPlatform:
             try:
                 status_data = await self.core.get_status(self._user_key(message))
             except TargetUnavailable:
-                await msg.edit_text("? server unavailable")
+                await msg.edit_text("❌ server unavailable")
                 return
             await msg.edit_text(format_system_status_html(self._status_title(status_data.host_name), status_data), parse_mode="HTML")
 
