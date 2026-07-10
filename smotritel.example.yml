@@ -1,0 +1,21 @@
+﻿mode: hub
+app_lang: en
+monitor_interval_hours: 1
+
+# If this list is empty or omitted, hub works as a single local server.
+servers:
+  - id: prod-1
+    name: cyber-core.io
+    url: http://10.0.0.11:8799
+    token: change-me
+  - id: prod-2
+    name: dev.xyz
+    url: http://10.0.0.12:8799
+    token: change-me-too
+
+alerts:
+  enabled: true
+  check_interval_seconds: 60
+  fast_attempts: 3
+  fast_interval_seconds: 60
+  slow_interval_seconds: 300

@@ -66,6 +66,17 @@ class Fail2BanProvider:
     def __init__(self, sock_path: str = "/var/run/fail2ban/fail2ban.sock", client: Fail2BanSocketClient | None = None) -> None:
         self.client = client or Fail2BanSocketClient(sock_path)
 
+    async def banned(self) -> ProviderResult:
+        jails_result = await self._send(["status"])
+        if not jails_result.ok:
+            return jails_result
+        jails = self._extract_jails(jails_result.message)
+        details: dict[str, str] = {}
+        for jail in jails:
+            result = await self._send(["status", jail])
+            details[jail] = result.message if result.ok else result.details.get("error", result.message)
+        return ProviderResult(True, "Fail2Ban banned IPs.", details)
+
     async def unban_all(self) -> ProviderResult:
         return await self._send(["unban", "--all"])
 
@@ -84,6 +95,14 @@ class Fail2BanProvider:
             return ProviderResult(False, "Fail2Ban command failed.", {"error": str(payload)})
         except Exception as exc:
             return ProviderResult(False, "Fail2Ban is unavailable.", {"error": str(exc)})
+
+    @staticmethod
+    def _extract_jails(text: str) -> list[str]:
+        for line in text.splitlines():
+            if "Jail list:" in line:
+                raw = line.split("Jail list:", 1)[1]
+                return [item.strip() for item in raw.split(",") if item.strip()]
+        return []
 
     @staticmethod
     def _normalize_response(response: Any) -> tuple[int, Any]:

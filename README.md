@@ -2,14 +2,14 @@
 
 [Русский](#русский) | [English](#english)
 
-Repository: [cyberianin0-0/smotritel](https://github.com/cyberianin0-0/smotritel.git)  
-Companion project: [cyberianin0-0/Radar_Bot](https://github.com/cyberianin0-0/Radar_Bot.git)
+Repository: [Dennitsa0-0/smotritel](https://github.com/Dennitsa0-0/smotritel.git)  
+Companion project: [Dennitsa0-0/Radar_Bot](https://github.com/Dennitsa0-0/Radar_Bot.git)
 
 ## Русский
 
 Smotritel - легковесный async DevOps-информер для Linux-серверов. Он показывает состояние хоста, Docker-контейнеры, логи, перезапуск контейнеров и разбан Fail2Ban через Telegram и Discord.
 
-Проект хорошо работает сам по себе, но идеально раскрывается в связке с [Radar Bot](https://github.com/cyberianin0-0/Radar_Bot.git): Radar Bot независимо мониторит серверы, сервисы и сайты, регулярно пингует заданные цели и мгновенно сообщает в Telegram и/или Discord, когда они падают или возвращаются онлайн. Smotritel в этой связке становится серверным пультом для проверки состояния, чтения логов и быстрых админских действий.
+Проект хорошо работает сам по себе, но идеально раскрывается в связке с [Radar Bot](https://github.com/Dennitsa0-0/Radar_Bot.git): Radar Bot независимо мониторит серверы, сервисы и сайты, регулярно пингует заданные цели и мгновенно сообщает в Telegram и/или Discord, когда они падают или возвращаются онлайн. Smotritel в этой связке становится серверным пультом для проверки состояния, чтения логов и быстрых админских действий.
 
 ### Что умеет
 
@@ -62,7 +62,7 @@ Smotritel - админский инструмент. Относитесь к н�
 Клонируйте репозиторий на сервер:
 
 ```bash
-git clone git@github.com:cyberianin0-0/smotritel.git
+git clone git@github.com:Dennitsa0-0/smotritel.git
 cd smotritel
 ```
 
@@ -222,7 +222,7 @@ Smotritel распространяется по Smotritel Non-Commercial License
 
 Smotritel is a lightweight async DevOps informer for Linux servers. It exposes host status, Docker containers, logs, container restart controls, and Fail2Ban unban actions through Telegram and Discord.
 
-The project works well on its own, but it is designed to be especially useful together with [Radar Bot](https://github.com/cyberianin0-0/Radar_Bot.git): Radar Bot independently monitors servers, services, and websites, regularly pings configured targets, and sends instant Telegram and/or Discord alerts when they go down or come back online. Smotritel then acts as the server control panel for status checks, logs, and quick admin actions.
+The project works well on its own, but it is designed to be especially useful together with [Radar Bot](https://github.com/Dennitsa0-0/Radar_Bot.git): Radar Bot independently monitors servers, services, and websites, regularly pings configured targets, and sends instant Telegram and/or Discord alerts when they go down or come back online. Smotritel then acts as the server control panel for status checks, logs, and quick admin actions.
 
 ### What It Does
 
@@ -275,7 +275,7 @@ The Docker restart action blocks the configured Smotritel container name to avoi
 Clone the repository on the server:
 
 ```bash
-git clone git@github.com:cyberianin0-0/smotritel.git
+git clone git@github.com:Dennitsa0-0/smotritel.git
 cd smotritel
 ```
 
@@ -429,3 +429,7 @@ docker compose build
 Smotritel is source-available under the Smotritel Non-Commercial License 1.0.
 
 You may copy, modify, and distribute the code for non-commercial use. You may not sell it, charge for access to it, or use it as part of a paid product, paid service, SaaS offering, consulting deliverable, or other commercial activity without prior written permission.
+
+## Repository Hygiene
+
+Never commit `.env`, `.venv`, IDE folders, caches, or generated package metadata. Commit `.env.example` instead.
