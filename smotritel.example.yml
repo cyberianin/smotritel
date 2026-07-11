@@ -1,17 +1,38 @@
-﻿mode: hub
-app_lang: en
+# Smotritel YAML example for hub mode.
+# Copy to smotritel.yml when you want to configure the hub through YAML.
+# Env variables from .env override matching YAML keys.
+
+# Same as MODE.
+mode: hub
+
+# Same as APP_LANG. Supported: en, ru.
+app_lang: ru
+
+# Same as MONITOR_INTERVAL_HOURS.
 monitor_interval_hours: 1
 
-# If this list is empty or omitted, hub works as a single local server.
+# Optional local identity. Used if servers is empty or omitted.
+server_id: local
+server_name: Server
+
+# Optional agent API settings if you choose to put them in YAML instead of .env.
+# In practice, API_TOKEN is usually kept in .env.
+port: 8799
+api_token: ""
+
+# Same as SMOTRITEL_CONTAINER_NAME.
+self_container_name: Smotritel
+
+# Hub remote targets. If this list is empty or omitted, hub controls the local host.
 servers:
-  - id: prod-1
-    name: cyber-core.io
-    url: http://10.0.0.11:8799
-    token: change-me
-  - id: prod-2
-    name: dev.xyz
-    url: http://10.0.0.12:8799
-    token: change-me-too
+  - id: agent-1
+    name: agent-1.example.com
+    url: http://AGENT_1_IP:8799
+    token: replace-with-long-random-secret
+  - id: agent-2
+    name: agent-2.example.com
+    url: http://AGENT_2_IP:8799
+    token: replace-with-another-secret
 
 alerts:
   enabled: true
@@ -19,3 +40,11 @@ alerts:
   fast_attempts: 3
   fast_interval_seconds: 60
   slow_interval_seconds: 300
+
+# Optional platform credentials in YAML. Most deployments keep secrets in .env.
+bot_token: ""
+bot_admin_ids: []
+discord_bot_token: ""
+discord_admin_ids: []
+
+f2b_sock_path: /var/run/fail2ban/fail2ban.sock

@@ -1,435 +1,434 @@
 # Smotritel
 
-[Русский](#русский) | [English](#english)
+Smotritel is a lightweight DevOps control bot for Linux servers.
 
-Repository: [cyberianin0-0/smotritel](https://github.com/cyberianin0-0/smotritel.git)  
-Companion project: [cyberianin0-0/Radar_Bot](https://github.com/cyberianin0-0/Radar_Bot.git)
+Runtime modes:
 
-## Русский
+- `hub` - Telegram/Discord frontend for operators.
+- `agent` - HTTP API on a remote server, controlled by a hub.
 
-Smotritel - легковесный async DevOps-информер для Linux-серверов. Он показывает состояние хоста, Docker-контейнеры, логи, перезапуск контейнеров и разбан Fail2Ban через Telegram и Discord.
+If `hub` has no remote servers configured, it controls the local host directly.
 
-Проект хорошо работает сам по себе, но идеально раскрывается в связке с [Radar Bot](https://github.com/cyberianin0-0/Radar_Bot.git): Radar Bot независимо мониторит серверы, сервисы и сайты, регулярно пингует заданные цели и мгновенно сообщает в Telegram и/или Discord, когда они падают или возвращаются онлайн. Smotritel в этой связке становится серверным пультом для проверки состояния, чтения логов и быстрых админских действий.
+Repository: [cyberianin0-0/smotritel](https://github.com/cyberianin0-0/smotritel.git)
 
-### Что умеет
+## Features
 
-- Показывает статус хоста: hostname, uptime, CPU, RAM, диск и ping.
-- Показывает список Docker-контейнеров со статусом и uptime.
-- Отдает обрезанные логи контейнеров.
-- Перезапускает Docker-контейнеры с защитой от перезапуска самого Smotritel.
-- Выполняет разбан Fail2Ban напрямую через Unix-сокет без `fail2ban-client` внутри контейнера.
-- Запускает Telegram, Discord или обе платформы из одного event loop.
-- Поддерживает интерфейс на русском и английском: `APP_LANG=ru` или `APP_LANG=en`.
+- Host status: hostname, uptime, CPU, RAM, disk usage, and ping.
+- Docker container list with status and uptime.
+- Docker container logs.
+- Docker container restart, with protection against restarting Smotritel itself.
+- Fail2Ban banned IP view and unban actions through the host Unix socket.
+- Telegram, Discord, or both frontends.
+- Single local host mode or multi-server `hub`/`agent` mode.
+- Availability alerts when a target becomes unavailable.
 
-### Связка с Radar Bot
+## Architecture
 
-Smotritel и Radar Bot лучше рассматривать как пару для полного цикла реакции:
+Single server:
 
-- Radar Bot - независимый мониторинг серверов, сервисов и сайтов, регулярные ping-проверки и мгновенные Telegram/Discord-алерты о падении или восстановлении.
-- Smotritel - проверка состояния хоста, Docker, логи, Fail2Ban и ручные действия администратора после алерта.
+```text
+Telegram/Discord -> Smotritel hub -> local Docker/Fail2Ban/system
+```
 
-Практичный сценарий: Radar Bot сообщает, что сайт, сервис или сервер недоступен; оператор открывает Smotritel в Telegram/Discord, проверяет хост, смотрит контейнеры и логи, при необходимости перезапускает сервис или снимает бан в Fail2Ban. Когда цель снова оживает, Radar Bot присылает recovery-уведомление.
+Multiple servers:
 
-### Требования
+```text
+Telegram/Discord -> Smotritel hub -> Smotritel agent on server 1
+                                  -> Smotritel agent on server 2
+                                  -> Smotritel agent on server N
+```
 
-- Linux-сервер с Docker Engine и Docker Compose plugin.
-- Python на хосте не нужен, если запуск идет через Docker.
-- Опционально: установленный и запущенный Fail2Ban.
-- Опционально: Telegram bot token.
-- Опционально: Discord bot token.
+The server where users talk to the bot runs `MODE=hub`. Each remote server runs `MODE=agent`. The hub calls the agent API with this header:
 
-Нужен хотя бы один токен:
+```http
+Authorization: Bearer <API_TOKEN>
+```
 
-- `TG_BOT_TOKEN` для Telegram
-- `DISCORD_BOT_TOKEN` для Discord
-
-### Безопасность
-
-Smotritel - админский инструмент. Относитесь к нему как к привилегированному сервису.
-
-Контейнер монтирует:
-
-- `/var/run/docker.sock`
-- `/var/run/fail2ban/fail2ban.sock`
-- `/hostfs/etc/hostname` через read-only mount `/hostfs`
-
-Доступ на запись к Docker socket фактически дает контроль над хостом. Любой администратор бота сможет перезапускать контейнеры и читать логи. Храните токены приватно, строго задавайте списки admin ID и запускайте бота только для доверенных операторов.
-
-Перезапуск контейнера Smotritel блокируется, чтобы избежать self-restart loop.
-
-### Быстрый деплой
-
-Клонируйте репозиторий на сервер:
+## Install
 
 ```bash
 git clone git@github.com:cyberianin0-0/smotritel.git
 cd smotritel
-```
-
-Создайте конфиг:
-
-```bash
 cp .env.example .env
 nano .env
-```
-
-Запустите:
-
-```bash
 docker compose up --build -d
 docker compose logs -f
-```
-
-### Конфигурация
-
-```env
-# ==== SYSTEM SETTINGS ====
-APP_LANG=ru
-MONITOR_INTERVAL_HOURS=1
-SMOTRITEL_CONTAINER_NAME=Smotritel
-
-# ==== TELEGRAM CONFIG ====
-TG_BOT_TOKEN=
-TG_ADMIN_IDS=12345678,98765432
-
-# ==== DISCORD CONFIG ====
-DISCORD_BOT_TOKEN=
-DISCORD_ADMIN_IDS=112233445566,778899
-
-# ==== FAIL2BAN CONFIG ====
-F2B_SOCK_PATH=/var/run/fail2ban/fail2ban.sock
-```
-
-Важно:
-
-- `APP_LANG` поддерживает `en` и `ru`.
-- `TG_ADMIN_IDS` и `DISCORD_ADMIN_IDS` задаются через запятую.
-- Старые ключи `BOT_TOKEN` и `ADMIN_IDS` намеренно игнорируются. Используйте `TG_BOT_TOKEN` и `TG_ADMIN_IDS`.
-- Если токен платформы пустой, платформа пропускается.
-- Если оба токена пустые, приложение корректно завершится.
-
-### Как получить admin ID
-
-Telegram:
-
-- Напишите боту вроде `@userinfobot` или посмотрите updates во время разработки.
-- Добавьте numeric Telegram user ID в `TG_ADMIN_IDS`.
-
-Discord:
-
-- Включите Developer Mode в Discord.
-- Нажмите правой кнопкой по пользователю и скопируйте user ID.
-- Добавьте его в `DISCORD_ADMIN_IDS`.
-
-### Проверка сокетов
-
-Перед деплоем проверьте:
-
-```bash
-ls -l /var/run/docker.sock
-ls -l /var/run/fail2ban/fail2ban.sock
-```
-
-Если Fail2Ban не установлен или не запущен, статус и Docker-функции могут работать, но разбан вернет аккуратную ошибку в боте.
-
-### Эксплуатация
-
-Запуск или обновление:
-
-```bash
-docker compose up --build -d
-```
-
-Логи:
-
-```bash
-docker compose logs -f
-```
-
-Перезапуск бота:
-
-```bash
-docker compose restart smotritel
-```
-
-Остановка:
-
-```bash
-docker compose down
-```
-
-Обновление из Git:
-
-```bash
-git pull
-docker compose up --build -d
-```
-
-### Диагностика
-
-Бот не стартует:
-
-- Проверьте `.env`.
-- Должен быть указан `TG_BOT_TOKEN` или `DISCORD_BOT_TOKEN`.
-- Посмотрите `docker compose logs -f`.
-
-Telegram не отвечает:
-
-- Проверьте `TG_BOT_TOKEN`.
-- Проверьте, что ваш numeric user ID есть в `TG_ADMIN_IDS`.
-- Неадмины игнорируются молча.
-
-Docker-кнопки не работают:
-
-- Проверьте `/var/run/docker.sock`.
-- Проверьте volume mount в `docker-compose.yml`.
-- Проверьте, что Docker Engine запущен.
-
-Fail2Ban-разбан не работает:
-
-- Проверьте, что Fail2Ban запущен на хосте.
-- Проверьте `F2B_SOCK_PATH`.
-- Проверьте права на `/var/run/fail2ban/fail2ban.sock`.
-
-Имя сервера неверное:
-
-- В Docker Smotritel сначала читает `/hostfs/etc/hostname`.
-- Потом fallback: `/etc/hostname`, `socket.gethostname()`, затем `Сервер`.
-
-### Разработка
-
-```bash
-python -m venv .venv
-.venv\Scripts\python -m pip install -e .[dev]
-.venv\Scripts\python -m pytest
-```
-
-Smoke checks:
-
-```bash
-python -m compileall src tests bot.py
-pytest
-docker compose build
-```
-
-### Лицензия
-
-Smotritel распространяется по Smotritel Non-Commercial License 1.0.
-
-Код можно копировать, изменять и распространять для некоммерческого использования. Нельзя продавать код, брать плату за доступ к нему или использовать его как часть платного продукта, платного сервиса, SaaS, клиентской разработки/консалтинга или другой коммерческой активности без письменного разрешения правообладателя.
-
-## English
-
-Smotritel is a lightweight async DevOps informer for Linux servers. It exposes host status, Docker containers, logs, container restart controls, and Fail2Ban unban actions through Telegram and Discord.
-
-The project works well on its own, but it is designed to be especially useful together with [Radar Bot](https://github.com/cyberianin0-0/Radar_Bot.git): Radar Bot independently monitors servers, services, and websites, regularly pings configured targets, and sends instant Telegram and/or Discord alerts when they go down or come back online. Smotritel then acts as the server control panel for status checks, logs, and quick admin actions.
-
-### What It Does
-
-- Shows host status: hostname, uptime, CPU, RAM, disk usage, and ping.
-- Lists Docker containers with status and uptime.
-- Shows trimmed container logs.
-- Restarts Docker containers, with protection against restarting the Smotritel container itself.
-- Runs Fail2Ban unban actions through the Fail2Ban Unix socket, without installing `fail2ban-client` inside the bot container.
-- Runs Telegram, Discord, or both from the same event loop.
-- Supports Russian and English UI strings: `APP_LANG=ru` or `APP_LANG=en`.
-
-### Working With Radar Bot
-
-Smotritel and Radar Bot are best treated as a full response loop:
-
-- Radar Bot - independent monitoring for servers, services, and websites, with regular ping checks and instant Telegram/Discord down-and-recovery alerts.
-- Smotritel - host status, Docker, logs, Fail2Ban, and manual admin actions after an alert.
-
-A practical flow: Radar Bot reports that a website, service, or server is down; the operator opens Smotritel in Telegram/Discord, checks the host, reviews containers and logs, then restarts a service or unbans an IP when needed. When the target is healthy again, Radar Bot sends the recovery notification.
-
-### Requirements
-
-- Linux server with Docker Engine and Docker Compose plugin.
-- Python is not required on the host when using Docker.
-- Optional: Fail2Ban installed and running on the host.
-- Optional: Telegram bot token.
-- Optional: Discord bot token.
-
-At least one platform token is required:
-
-- `TG_BOT_TOKEN` for Telegram
-- `DISCORD_BOT_TOKEN` for Discord
-
-### Security Notice
-
-Smotritel is an admin tool. Treat it like a privileged service.
-
-The container mounts:
-
-- `/var/run/docker.sock`
-- `/var/run/fail2ban/fail2ban.sock`
-- `/hostfs/etc/hostname` through the read-only `/hostfs` mount
-
-Docker socket write access is effectively host-level control. Anyone who can use the bot as an admin can restart host containers and inspect logs. Keep bot tokens private, keep admin ID lists strict, and run it only for trusted operators.
-
-The Docker restart action blocks the configured Smotritel container name to avoid self-restart loops.
-
-### Quick Deploy
-
-Clone the repository on the server:
-
-```bash
-git clone git@github.com:cyberianin0-0/smotritel.git
-cd smotritel
-```
-
-Create config:
-
-```bash
-cp .env.example .env
-nano .env
-```
-
-Start:
-
-```bash
-docker compose up --build -d
-docker compose logs -f
-```
-
-### Configuration
-
-```env
-# ==== SYSTEM SETTINGS ====
-APP_LANG=en
-MONITOR_INTERVAL_HOURS=1
-SMOTRITEL_CONTAINER_NAME=Smotritel
-
-# ==== TELEGRAM CONFIG ====
-TG_BOT_TOKEN=
-TG_ADMIN_IDS=12345678,98765432
-
-# ==== DISCORD CONFIG ====
-DISCORD_BOT_TOKEN=
-DISCORD_ADMIN_IDS=112233445566,778899
-
-# ==== FAIL2BAN CONFIG ====
-F2B_SOCK_PATH=/var/run/fail2ban/fail2ban.sock
-```
-
-Notes:
-
-- `APP_LANG` supports `en` and `ru`.
-- `TG_ADMIN_IDS` and `DISCORD_ADMIN_IDS` are comma-separated numeric IDs.
-- Old keys like `BOT_TOKEN` and `ADMIN_IDS` are intentionally ignored. Use `TG_BOT_TOKEN` and `TG_ADMIN_IDS`.
-- If a platform token is empty, that platform is skipped.
-- If both platform tokens are empty, the app exits cleanly.
-
-### Getting Admin IDs
-
-Telegram:
-
-- Send a message to a bot such as `@userinfobot`, or inspect updates while developing.
-- Put your numeric Telegram user ID into `TG_ADMIN_IDS`.
-
-Discord:
-
-- Enable Developer Mode in Discord.
-- Right-click your user and copy the user ID.
-- Put it into `DISCORD_ADMIN_IDS`.
-
-### Socket Checks
-
-Before deploying, check that sockets exist on the host:
-
-```bash
-ls -l /var/run/docker.sock
-ls -l /var/run/fail2ban/fail2ban.sock
-```
-
-If Fail2Ban is not installed or not running, status and Docker features can still work, but Fail2Ban unban actions will return a muted error in the bot.
-
-### Operations
-
-Start or update:
-
-```bash
-docker compose up --build -d
-```
-
-View logs:
-
-```bash
-docker compose logs -f
-```
-
-Restart the bot:
-
-```bash
-docker compose restart smotritel
-```
-
-Stop:
-
-```bash
-docker compose down
 ```
 
 Update from Git:
 
 ```bash
-git pull
+git pull origin main
 docker compose up --build -d
+docker compose logs -f
 ```
 
-### Troubleshooting
+## Single-Server Setup
 
-No platform starts:
+Use `MODE=hub` and provide at least one frontend token.
 
-- Check that `.env` contains `TG_BOT_TOKEN` or `DISCORD_BOT_TOKEN`.
-- Check logs with `docker compose logs -f`.
+```env
+MODE=hub
+APP_LANG=ru
+SERVER_ID=local
+SERVER_NAME=My Server
 
-Telegram bot does not answer:
+BOT_TOKEN=telegram-bot-token
+BOT_ADMIN_IDS=123456789
 
-- Check `TG_BOT_TOKEN`.
-- Check that your numeric user ID is in `TG_ADMIN_IDS`.
-- Non-admin users are ignored silently.
+DISCORD_BOT_TOKEN=
+DISCORD_ADMIN_IDS=
+```
 
-Docker features fail:
+Legacy Telegram names are still supported by the code:
 
-- Check `/var/run/docker.sock` exists on the host.
-- Check the compose volume mount.
-- Check that Docker Engine is running.
+```env
+TG_BOT_TOKEN=telegram-bot-token
+TG_ADMIN_IDS=123456789
+```
 
-Fail2Ban unban fails:
+The preferred Telegram names are `BOT_TOKEN` and `BOT_ADMIN_IDS`.
 
-- Check that Fail2Ban is running on the host.
-- Check `F2B_SOCK_PATH`.
-- Check `/var/run/fail2ban/fail2ban.sock` permissions.
+## Multi-Server Setup
 
-Wrong server name in status:
+### Agent on each remote server
 
-- In Docker, Smotritel first reads `/hostfs/etc/hostname`.
-- If unavailable, it falls back to `/etc/hostname`, then `socket.gethostname()`, then `Server`.
+`.env` on the agent server:
 
-### Local Development
+```env
+MODE=agent
+APP_LANG=ru
+SERVER_ID=agent-1
+SERVER_NAME=agent-1.example.com
+PORT=8799
+API_TOKEN=replace-with-long-random-secret
+SMOTRITEL_CONTAINER_NAME=Smotritel
+F2B_SOCK_PATH=/var/run/fail2ban/fail2ban.sock
+```
+
+Start it:
+
+```bash
+docker compose up --build -d
+docker compose logs -f
+```
+
+Open the agent port. The default is `8799/tcp`:
+
+```bash
+sudo ufw allow 8799/tcp
+sudo ufw status
+```
+
+Check that the agent listens:
+
+```bash
+ss -tulpn | grep 8799
+```
+
+Test the API from a machine that must reach the agent:
+
+```bash
+curl -H "Authorization: Bearer replace-with-long-random-secret" http://SERVER_IP:8799/status
+```
+
+Expected shape:
+
+```json
+{"ok": true, "data": {...}}
+```
+
+`401 Unauthorized` means the agent is reachable, but the token is missing or wrong.
+
+### Hub on the main server
+
+`.env` on the hub server:
+
+```env
+MODE=hub
+APP_LANG=ru
+CONFIG_FILE=smotritel.yml
+
+BOT_TOKEN=telegram-bot-token
+BOT_ADMIN_IDS=123456789
+
+DISCORD_BOT_TOKEN=
+DISCORD_ADMIN_IDS=
+```
+
+`smotritel.yml` on the hub server:
+
+```yaml
+mode: hub
+app_lang: ru
+monitor_interval_hours: 1
+
+servers:
+  - id: agent-1
+    name: agent-1.example.com
+    url: http://AGENT_1_IP:8799
+    token: replace-with-long-random-secret
+  - id: agent-2
+    name: agent-2.example.com
+    url: http://AGENT_2_IP:8799
+    token: replace-with-another-secret
+
+alerts:
+  enabled: true
+  check_interval_seconds: 60
+  fast_attempts: 3
+  fast_interval_seconds: 60
+  slow_interval_seconds: 300
+```
+
+The `token` in `smotritel.yml` must match `API_TOKEN` on the matching agent.
+
+## Remote Servers Through `.env`
+
+YAML is usually easier, but the code can also read remote servers from `.env`:
+
+```env
+MODE=hub
+SERVERS=agent-1,agent-2
+
+SERVER_AGENT_1_NAME=agent-1.example.com
+SERVER_AGENT_1_URL=http://AGENT_1_IP:8799
+SERVER_AGENT_1_TOKEN=replace-with-long-random-secret
+
+SERVER_AGENT_2_NAME=agent-2.example.com
+SERVER_AGENT_2_URL=http://AGENT_2_IP:8799
+SERVER_AGENT_2_TOKEN=replace-with-another-secret
+```
+
+Safe env key rule: `agent-1` becomes `SERVER_AGENT_1_URL`, `SERVER_AGENT_1_TOKEN`, and `SERVER_AGENT_1_NAME`.
+
+## Caddy
+
+Caddy is optional. The agent already listens on HTTP `PORT`. Use Caddy if you want HTTPS and a domain.
+
+Example `/etc/caddy/Caddyfile` on an agent server:
+
+```caddyfile
+smotritel-agent.example.com {
+    reverse_proxy 127.0.0.1:8799
+}
+```
+
+Apply changes:
+
+```bash
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+```
+
+Then use the HTTPS URL on the hub:
+
+```yaml
+servers:
+  - id: agent-1
+    name: agent-1.example.com
+    url: https://smotritel-agent.example.com
+    token: replace-with-long-random-secret
+```
+
+If the agent should be reachable only through Caddy, close external `8799/tcp` and keep only `80/tcp` and `443/tcp` open. Without firewall rules, the agent listens on `0.0.0.0:8799` because compose uses `network_mode: host`.
+
+## Full `.env` Reference
+
+These keys are read by `src/smotritel/config.py`:
+
+```env
+MODE=hub
+APP_LANG=ru
+MONITOR_INTERVAL_HOURS=1
+CONFIG_FILE=smotritel.yml
+
+SERVER_ID=local
+SERVER_NAME=Server
+SMOTRITEL_CONTAINER_NAME=Smotritel
+
+PORT=8799
+API_TOKEN=
+
+SERVERS=agent-1,agent-2
+SERVER_AGENT_1_NAME=agent-1.example.com
+SERVER_AGENT_1_URL=http://AGENT_1_IP:8799
+SERVER_AGENT_1_TOKEN=replace-with-long-random-secret
+
+ALERTS_ENABLED=true
+ALERT_CHECK_INTERVAL_SECONDS=60
+ALERT_FAST_ATTEMPTS=3
+ALERT_FAST_INTERVAL_SECONDS=60
+ALERT_SLOW_INTERVAL_SECONDS=300
+
+BOT_TOKEN=
+BOT_ADMIN_IDS=
+TG_BOT_TOKEN=
+TG_ADMIN_IDS=
+
+DISCORD_BOT_TOKEN=
+DISCORD_ADMIN_IDS=
+
+F2B_SOCK_PATH=/var/run/fail2ban/fail2ban.sock
+```
+
+Notes:
+
+- `MODE`: `hub` or `agent`; unknown values fall back to `hub`.
+- `APP_LANG`: `ru` or `en`; unknown values fall back to `en`.
+- `CONFIG_FILE`: explicit YAML file. If empty, the code tries `smotritel.yml`, then `smotritel.yaml`.
+- `API_TOKEN`: required only for `MODE=agent`.
+- `BOT_TOKEN` and `BOT_ADMIN_IDS`: Telegram hub frontend.
+- `TG_BOT_TOKEN` and `TG_ADMIN_IDS`: legacy Telegram names, still supported.
+- `DISCORD_BOT_TOKEN` and `DISCORD_ADMIN_IDS`: Discord hub frontend.
+- If hub has no `servers`, Smotritel controls the local host.
+
+## Full YAML Reference
+
+These keys are read from YAML:
+
+```yaml
+mode: hub
+app_lang: ru
+monitor_interval_hours: 1
+server_id: local
+server_name: Server
+self_container_name: Smotritel
+
+port: 8799
+api_token: ""
+
+servers:
+  - id: agent-1
+    name: agent-1.example.com
+    url: http://AGENT_1_IP:8799
+    token: replace-with-long-random-secret
+
+alerts:
+  enabled: true
+  check_interval_seconds: 60
+  fast_attempts: 3
+  fast_interval_seconds: 60
+  slow_interval_seconds: 300
+
+bot_token: ""
+bot_admin_ids: []
+discord_bot_token: ""
+discord_admin_ids: []
+f2b_sock_path: /var/run/fail2ban/fail2ban.sock
+```
+
+Environment variables override matching YAML values. Remote server values can also be overridden through `SERVER_<SAFE_ID>_TOKEN`, `SERVER_<SAFE_ID>_URL`, and `SERVER_<SAFE_ID>_NAME`.
+
+## Troubleshooting
+
+### `curl` hangs on `Trying SERVER_IP:8799`
+
+Usually the agent is not running, listens on another port, or the port is blocked.
+
+```bash
+docker compose logs -f
+ss -tulpn | grep 8799
+sudo ufw allow 8799/tcp
+sudo ufw status
+```
+
+Also check the provider firewall or security group.
+
+### `401 Unauthorized`
+
+The agent is reachable, but the token is wrong or missing.
+
+```bash
+curl -H "Authorization: Bearer YOUR_API_TOKEN" http://SERVER_IP:8799/status
+```
+
+Check that the hub server `token` matches the agent `API_TOKEN`.
+
+### Bot says `server unavailable`
+
+The hub cannot reach the agent. Run this from the hub server:
+
+```bash
+curl -H "Authorization: Bearer AGENT_TOKEN" http://AGENT_IP:8799/status
+```
+
+If curl hangs, check network, firewall, address, and Caddy. If curl returns `401`, check the token.
+
+### Agent does not start
+
+`MODE=agent` requires `API_TOKEN`.
+
+```bash
+docker compose logs -f
+grep API_TOKEN .env
+```
+
+### Hub does not start
+
+`MODE=hub` requires at least one frontend token: `BOT_TOKEN`/`TG_BOT_TOKEN` or `DISCORD_BOT_TOKEN`.
+
+```bash
+docker compose logs -f
+```
+
+### Docker actions fail
+
+```bash
+ls -l /var/run/docker.sock
+docker compose logs -f
+```
+
+The compose file must mount Docker socket:
+
+```yaml
+- /var/run/docker.sock:/var/run/docker.sock:rw
+```
+
+### Fail2Ban actions fail
+
+```bash
+systemctl status fail2ban
+ls -l /var/run/fail2ban/fail2ban.sock
+```
+
+If Fail2Ban is not installed, status and Docker features can still work, while Fail2Ban actions return an error.
+
+## Security
+
+Smotritel is an admin tool. Keep `.env`, `smotritel.yml`, bot tokens, and `API_TOKEN` private.
+
+The container gets access to:
+
+- `/var/run/docker.sock`
+- `/var/run/fail2ban/fail2ban.sock`
+- `/hostfs` read-only
+
+Docker socket access effectively gives control over host containers.
+
+## Local Development
+
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .[dev]
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Linux/macOS:
 
 ```bash
 python -m venv .venv
-.venv\Scripts\python -m pip install -e .[dev]
-.venv\Scripts\python -m pytest
+. .venv/bin/activate
+python -m pip install -e .[dev]
+python -m pytest
 ```
 
-Smoke checks:
-
-```bash
-python -m compileall src tests bot.py
-pytest
-docker compose build
-```
-
-### License
+## License
 
 Smotritel is source-available under the Smotritel Non-Commercial License 1.0.
 
-You may copy, modify, and distribute the code for non-commercial use. You may not sell it, charge for access to it, or use it as part of a paid product, paid service, SaaS offering, consulting deliverable, or other commercial activity without prior written permission.
-
 ## Repository Hygiene
 
-Never commit `.env`, `.venv`, IDE folders, caches, or generated package metadata. Commit `.env.example` instead.
+Never commit `.env`, `.venv`, IDE folders, caches, or generated package metadata. Commit `.env.example` and `smotritel.example.yml` instead.
