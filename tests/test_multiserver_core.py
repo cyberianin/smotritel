@@ -4,6 +4,7 @@ from smotritel.alerts import AlertManager
 from smotritel.config import AlertSettings, Settings, parse_servers
 from smotritel.core.dto import ContainerStatus, ProviderResult, SystemStatus
 from smotritel.core.service import CoreService
+from smotritel.core.storage import SQLiteStore
 from smotritel.core.targets import BaseTarget
 
 
@@ -91,3 +92,29 @@ def test_alert_manager_sends_down_alert_and_ack_suppresses_next() -> None:
     state.next_alert_at = 0
     asyncio.run(manager.check_once())
     assert len(platform.alerts) == 1
+
+
+def test_sqlite_persists_selection_and_node_state(tmp_path) -> None:
+    path = tmp_path / "smotritel.sqlite3"
+    store = SQLiteStore(path)
+    store.set_selection("telegram:1", "prod-2")
+    store.update_node("prod-2", online=True, latency_ms=12.5, agent_version="0.2.0")
+    store.close()
+
+    restored = SQLiteStore(path)
+    assert restored.get_selection("telegram:1") == "prod-2"
+    state = restored.node_states()[0]
+    assert state["online"] == 1
+    assert state["latency_ms"] == 12.5
+    restored.close()
+
+
+def test_core_records_node_health_and_audit(tmp_path) -> None:
+    store = SQLiteStore(tmp_path / "smotritel.sqlite3")
+    core = CoreService({"prod-1": FakeTarget("prod-1")}, store)
+    asyncio.run(core.status_for_server("prod-1"))
+    assert asyncio.run(core.restart_container("telegram:1", "web")).ok
+    assert core.node_health("prod-1").online
+    rows = store._connection.execute("SELECT action, success FROM audit_log").fetchall()
+    assert [(row["action"], row["success"]) for row in rows] == [("restart_container", 1)]
+    asyncio.run(core.close())

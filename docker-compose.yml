@@ -13,3 +13,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:rw
       # Fail2Ban commands are sent directly over the host Unix socket.
       - /var/run/fail2ban/fail2ban.sock:/var/run/fail2ban/fail2ban.sock:rw
+      - smotritel_data:/data
+
+volumes:
+  smotritel_data:

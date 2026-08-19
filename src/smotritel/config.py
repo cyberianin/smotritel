@@ -79,6 +79,7 @@ class Settings:
     discord_admin_ids: list[int]
     f2b_sock_path: str
     self_container_name: str
+    db_path: str
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -109,6 +110,7 @@ class Settings:
             discord_admin_ids=parse_admin_ids(source.get("DISCORD_ADMIN_IDS", "") or _yaml_csv(yaml_data, "discord_admin_ids")),
             f2b_sock_path=str(_setting(source, yaml_data, "f2b_sock_path", "F2B_SOCK_PATH", "/var/run/fail2ban/fail2ban.sock")),
             self_container_name=str(_setting(source, yaml_data, "self_container_name", "SMOTRITEL_CONTAINER_NAME", "Smotritel")),
+            db_path=str(_setting(source, yaml_data, "db_path", "DB_PATH", "/data/smotritel.sqlite3")),
         )
 
 

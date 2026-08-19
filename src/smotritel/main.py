@@ -11,7 +11,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from .agent import create_agent_app
 from .alerts import AlertManager
 from .config import Settings, ServerConfig
-from .core import CoreService, DockerProvider, Fail2BanProvider, LocalTarget, RemoteTarget, SystemMonitor
+from .core import CoreService, DockerProvider, Fail2BanProvider, LocalTarget, RemoteTarget, SQLiteStore, SystemMonitor
 from .i18n import Localization
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -46,7 +46,7 @@ async def run_agent(settings: Settings) -> None:
 
 
 async def run_hub(settings: Settings, i18n: Localization) -> None:
-    core = CoreService(build_targets(settings))
+    core = CoreService(build_targets(settings), SQLiteStore(settings.db_path))
     scheduler = AsyncIOScheduler()
     stop_event = _install_stop_event()
     platforms = []

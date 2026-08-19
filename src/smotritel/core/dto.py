@@ -36,3 +36,13 @@ class ProviderResult:
     ok: bool
     message: str
     details: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class NodeHealth:
+    server_id: str
+    online: bool
+    last_seen: str | None = None
+    latency_ms: float | None = None
+    agent_version: str | None = None
+    error: str | None = None

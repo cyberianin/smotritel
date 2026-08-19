@@ -128,31 +128,31 @@ class RemoteTarget(BaseTarget):
         return self._session
 
     async def status(self) -> SystemStatus:
-        data = await self._request("GET", "/status")
+        data = await self._request("GET", "/v1/status")
         return SystemStatus(**data)
 
     async def containers(self) -> list[ContainerStatus]:
-        data = await self._request("GET", "/docker")
+        data = await self._request("GET", "/v1/docker")
         return [ContainerStatus(**item) for item in data]
 
     async def container_logs(self, name: str) -> str:
-        data = await self._request("GET", f"/docker/{name}/logs")
+        data = await self._request("GET", f"/v1/docker/{name}/logs")
         return str(data.get("logs", "")) if isinstance(data, dict) else str(data)
 
     async def restart_container(self, name: str) -> ProviderResult:
-        data = await self._request("POST", f"/docker/{name}/restart")
+        data = await self._request("POST", f"/v1/docker/{name}/restart")
         return _provider_result_from_data(data)
 
     async def banned(self) -> ProviderResult:
-        data = await self._request("GET", "/fail2ban/banned")
+        data = await self._request("GET", "/v1/fail2ban/banned")
         return _provider_result_from_data(data)
 
     async def unban_ips(self, ips: list[str]) -> ProviderResult:
-        data = await self._request("POST", "/fail2ban/unban", json={"ips": ips})
+        data = await self._request("POST", "/v1/fail2ban/unban", json={"ips": ips})
         return _provider_result_from_data(data)
 
     async def unban_all(self) -> ProviderResult:
-        data = await self._request("POST", "/fail2ban/unban-all")
+        data = await self._request("POST", "/v1/fail2ban/unban-all")
         return _provider_result_from_data(data)
 
     async def close(self) -> None:
@@ -190,8 +190,10 @@ class RemoteTarget(BaseTarget):
 def dto_to_data(value: Any) -> Any:
     if isinstance(value, list):
         return [dto_to_data(item) for item in value]
+    if isinstance(value, dict):
+        return {key: dto_to_data(item) for key, item in value.items()}
     if hasattr(value, "__dataclass_fields__"):
-        return asdict(value)
+        return dto_to_data(asdict(value))
     return value
 
 

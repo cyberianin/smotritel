@@ -21,6 +21,9 @@ Repository: [cyberianin0-0/smotritel](https://github.com/cyberianin0-0/smotritel
 - Telegram, Discord, or both frontends.
 - Single local host mode or multi-server `hub`/`agent` mode.
 - Availability alerts when a target becomes unavailable.
+- Versioned authenticated agent API under `/v1`.
+- SQLite persistence for selections, node health, and audit events.
+- `/servers` bot command for node health and latency.
 
 ## Architecture
 
@@ -43,6 +46,12 @@ The server where users talk to the bot runs `MODE=hub`. Each remote server runs 
 ```http
 Authorization: Bearer <API_TOKEN>
 ```
+
+The Hub uses `GET /v1/health`, `GET /v1/status`, `GET /v1/docker`,
+container logs/restart, and Fail2Ban actions under `/v1/fail2ban/...`.
+The old unversioned routes remain available for compatibility. Keep agent
+ports on a private network such as WireGuard or Tailscale; a Bearer token is
+not a replacement for TLS.
 
 ## Install
 
@@ -104,6 +113,7 @@ PORT=8799
 API_TOKEN=replace-with-long-random-secret
 SMOTRITEL_CONTAINER_NAME=Smotritel
 F2B_SOCK_PATH=/var/run/fail2ban/fail2ban.sock
+DB_PATH=/data/smotritel.sqlite3
 ```
 
 Start it:
@@ -294,6 +304,7 @@ monitor_interval_hours: 1
 server_id: local
 server_name: Server
 self_container_name: Smotritel
+db_path: /data/smotritel.sqlite3
 
 port: 8799
 api_token: ""
@@ -405,6 +416,10 @@ The container gets access to:
 - `/hostfs` read-only
 
 Docker socket access effectively gives control over host containers.
+
+The Hub stores durable state in SQLite: selected server, latest node health
+and latency, and an audit log for restart and Fail2Ban actions. Docker Compose
+mounts this database in the `smotritel_data` volume.
 
 ## Local Development
 

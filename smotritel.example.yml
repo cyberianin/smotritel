@@ -22,6 +22,7 @@ api_token: ""
 
 # Same as SMOTRITEL_CONTAINER_NAME.
 self_container_name: Smotritel
+db_path: /data/smotritel.sqlite3
 
 # Hub remote targets. If this list is empty or omitted, hub controls the local host.
 servers:

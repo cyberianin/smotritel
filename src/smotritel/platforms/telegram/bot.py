@@ -215,6 +215,18 @@ class TelegramPlatform:
                 return
             await message.answer(self.i18n.get("app_ready"), reply_markup=await self._main_keyboard(message))
 
+        @self.router.message(Command("servers"))
+        async def servers_command(message: Message) -> None:
+            if not self._is_admin(message):
+                return
+            lines = []
+            for state in self.core.node_health_all():
+                marker = "✅" if state.online else "❌"
+                latency = f"{state.latency_ms:.0f} ms" if state.latency_ms is not None else "—"
+                error = f" — {state.error}" if state.error and not state.online else ""
+                lines.append(f"{marker} <b>{state.server_id}</b>: {latency}{error}")
+            await message.answer("\n".join(lines) or "No servers", parse_mode="HTML")
+
         @self.router.message(F.text.in_({SELECT_SERVER_BTN}) | F.text.startswith(f"{SERVER_BTN}:"))
         async def choose_server(message: Message) -> None:
             if not self._is_admin(message) or self.core.server_count <= 1:

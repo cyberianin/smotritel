@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import logging
 from typing import Awaitable, Callable
 
@@ -8,6 +9,9 @@ from aiohttp import web
 from smotritel.core.targets import BaseTarget, dto_to_data
 
 log = logging.getLogger(__name__)
+AGENT_API_VERSION = "v1"
+AGENT_VERSION = "0.2.0"
+TARGET_KEY: web.AppKey[BaseTarget] = web.AppKey("target", BaseTarget)
 
 
 Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
@@ -15,14 +19,22 @@ Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 
 def create_agent_app(target: BaseTarget, api_token: str) -> web.Application:
     app = web.Application(middlewares=[auth_middleware(api_token)])
-    app["target"] = target
+    app[TARGET_KEY] = target
     app.router.add_get("/status", status)
+    app.router.add_get("/v1/health", health)
+    app.router.add_get("/v1/status", status)
     app.router.add_get("/docker", docker_status)
+    app.router.add_get("/v1/docker", docker_status)
     app.router.add_get(r"/docker/{name}/logs", docker_logs)
+    app.router.add_get(r"/v1/docker/{name}/logs", docker_logs)
     app.router.add_post(r"/docker/{name}/restart", docker_restart)
+    app.router.add_post(r"/v1/docker/{name}/restart", docker_restart)
     app.router.add_get("/fail2ban/banned", f2b_banned)
     app.router.add_post("/fail2ban/unban", f2b_unban)
     app.router.add_post("/fail2ban/unban-all", f2b_unban_all)
+    app.router.add_get("/v1/fail2ban/banned", f2b_banned)
+    app.router.add_post("/v1/fail2ban/unban", f2b_unban)
+    app.router.add_post("/v1/fail2ban/unban-all", f2b_unban_all)
     return app
 
 
@@ -30,7 +42,7 @@ def auth_middleware(api_token: str) -> web.Middleware:
     @web.middleware
     async def middleware(request: web.Request, handler: Handler) -> web.StreamResponse:
         expected = f"Bearer {api_token}"
-        if not api_token or request.headers.get("Authorization") != expected:
+        if not api_token or not hmac.compare_digest(request.headers.get("Authorization", ""), expected):
             return error_response("unauthorized", status=401)
         return await handler(request)
 
@@ -46,7 +58,22 @@ def error_response(error: str, status: int = 500) -> web.Response:
 
 
 def target(request: web.Request) -> BaseTarget:
-    return request.app["target"]
+    return request.app[TARGET_KEY]
+
+
+async def health(request: web.Request) -> web.Response:
+    current = target(request)
+    try:
+        return success_response({
+            "api_version": AGENT_API_VERSION,
+            "agent_version": AGENT_VERSION,
+            "server_id": current.server_id,
+            "server_name": current.server_name,
+            "status": await current.status(),
+        })
+    except Exception as exc:
+        log.exception("Agent health check failed")
+        return error_response(str(exc), status=503)
 
 
 async def status(request: web.Request) -> web.Response:

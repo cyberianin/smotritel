@@ -105,6 +105,18 @@ class DiscordPlatform:
                 return
             await interaction.response.send_message(f"Server: {selected}", ephemeral=True)
 
+        @self.tree.command(name="servers", description="Show node health")
+        async def servers(interaction: discord.Interaction) -> None:
+            if not await self._guard(interaction, "servers"):
+                return
+            lines = []
+            for state in self.core.node_health_all():
+                marker = "✅" if state.online else "❌"
+                latency = f"{state.latency_ms:.0f} ms" if state.latency_ms is not None else "—"
+                error = f" — {state.error}" if state.error and not state.online else ""
+                lines.append(f"{marker} **{state.server_id}**: {latency}{error}")
+            await interaction.response.send_message("\n".join(lines) or "No servers", ephemeral=True)
+
         @self.tree.command(name="status", description="Show server status")
         async def status(interaction: discord.Interaction) -> None:
             if not await self._guard(interaction, "status"):
