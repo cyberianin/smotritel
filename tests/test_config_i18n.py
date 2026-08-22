@@ -30,6 +30,24 @@ def test_settings_from_env() -> None:
     assert settings.discord_bot_token is None
 
 
+def test_settings_parse_local_hub_and_remote_node() -> None:
+    settings = Settings.from_env(
+        {
+            "MODE": "hub",
+            "SERVERS": "cyber-core,sunshine",
+            "SERVER_CYBER_CORE_NAME": "Cyber-Core",
+            "SERVER_SUNSHINE_NAME": "Sunshine",
+            "SERVER_SUNSHINE_URL": "http://10.0.0.2:8799",
+            "SERVER_SUNSHINE_TOKEN": "secret",
+        }
+    )
+
+    assert [(server.id, server.name, server.url) for server in settings.servers] == [
+        ("cyber-core", "Cyber-Core", None),
+        ("sunshine", "Sunshine", "http://10.0.0.2:8799"),
+    ]
+
+
 def test_i18n_fallback() -> None:
     assert Localization("xx").get("ok") == "OK"
     assert Localization("en").get("missing_key") == "missing_key"

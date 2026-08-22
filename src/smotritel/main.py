@@ -46,13 +46,18 @@ async def run_agent(settings: Settings) -> None:
 
 
 async def run_hub(settings: Settings, i18n: Localization) -> None:
+    if settings.servers:
+        target_summary = ", ".join(f"{server.id} ({server.name})" for server in settings.servers)
+    else:
+        target_summary = f"{settings.server_id} ({settings.server_name})"
+    log.info("Hub targets: %s", target_summary)
     core = CoreService(build_targets(settings), SQLiteStore(settings.db_path))
     scheduler = AsyncIOScheduler()
     stop_event = _install_stop_event()
     platforms = []
 
     if settings.tg_bot_token:
-        from .platforms.telegram import TelegramPlatform
+        from .telegram_ui import TelegramPlatform
 
         platforms.append(TelegramPlatform(settings, i18n, core))
     else:
