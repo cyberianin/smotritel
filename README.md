@@ -1,5 +1,9 @@
 # Smotritel
 
+Package version: **0.1.0**. Requires Python **3.11+** (`pyproject.toml`); the Docker image uses Python **3.11** (`Dockerfile`).
+
+Maintainer: [cyberianin](https://github.com/cyberianin).
+
 Smotritel is a lightweight DevOps control bot for Linux servers.
 
 Runtime modes:
@@ -9,7 +13,7 @@ Runtime modes:
 
 If `hub` has no remote servers configured, it controls the local host directly.
 
-Repository: [cyberianin0-0/smotritel](https://github.com/cyberianin0-0/smotritel.git)
+Repository: [cyberianin/smotritel](https://github.com/cyberianin/smotritel.git)
 
 ## Features
 
@@ -56,7 +60,7 @@ not a replacement for TLS.
 ## Install
 
 ```bash
-git clone git@github.com:cyberianin0-0/smotritel.git
+git clone git@github.com:cyberianin/smotritel.git
 cd smotritel
 cp .env.example .env
 nano .env
