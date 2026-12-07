@@ -1,0 +1,30 @@
+name: Rust migration
+on:
+  push:
+    branches: [rust]
+  pull_request:
+    paths:
+      - 'rust/**'
+      - '.github/workflows/rust.yml'
+      - 'compose.rust-agent.yml'
+permissions:
+  contents: read
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build runtime and execute Rust unit tests
+        run: |
+          docker build --target build -t smotritel-rust-build rust
+          docker run --rm smotritel-rust-build cargo test --release
+          docker build -t smotritel-rust-agent rust
+      - name: API and resource budget smoke test
+        run: bash rust/tests/agent-smoke.sh smotritel-rust-agent
+      - name: Upload resource measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-memory
+          path: rust-memory.tsv
+          if-no-files-found: ignore
