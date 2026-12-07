@@ -20,9 +20,9 @@ jobs:
           persist-credentials: false
       - name: Build runtime and execute Rust unit tests
         run: |
-          docker build --target build -t smotritel-rust-build rust
+          docker build --target build -t smotritel-rust-build .
           docker run --rm smotritel-rust-build cargo test --release
-          docker build --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" --label "org.opencontainers.image.revision=${GITHUB_SHA}" -t smotritel-rust-agent rust
+          docker build --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" --label "org.opencontainers.image.revision=${GITHUB_SHA}" -t smotritel-rust-agent .
       - name: API and resource budget smoke test
         run: bash rust/tests/agent-smoke.sh smotritel-rust-agent
       - name: Telegram hub TLS, Rich Messages and memory smoke test
