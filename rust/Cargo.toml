@@ -1,0 +1,24 @@
+[package]
+name = "smotritel"
+version = "0.3.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+serde-pickle = "1"
+libc = "0.2"
+curl = "0.4"
+tiny_http = "0.12"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+subtle = "2"
+rusqlite = "0.32"
+tungstenite = { version = "0.26", default-features = false, features = ["handshake", "native-tls"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

@@ -1,0 +1,11 @@
+# Explicit opt-in during migration. The existing hub remains unchanged.
+services:
+  smotritel:
+    build:
+      context: ./rust
+      dockerfile: Dockerfile
+    environment:
+      MODE: agent
+    init: true
+    mem_limit: 32m
+    memswap_limit: 32m

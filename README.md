@@ -1,6 +1,6 @@
 # Smotritel
 
-Package version: **0.1.0**. Requires Python **3.11+** (`pyproject.toml`); the Docker image uses Python **3.11** (`Dockerfile`).
+Package version: **0.3.0** (Rust). The default Docker build runs the native Rust runtime; Python sources are retained for migration reference.
 
 Maintainer: [cyberianin](https://github.com/cyberianin).
 
@@ -58,6 +58,15 @@ ports on a private network such as WireGuard or Tailscale; a Bearer token is
 not a replacement for TLS.
 
 ## Install
+
+The default Dockerfile builds Rust. After successful main-branch CI/CD, the prebuilt image is available via GHCR. To avoid compiling on the server, use:
+
+```bash
+docker compose -f docker-compose.yml -f compose.ghcr.yml pull
+docker compose -f docker-compose.yml -f compose.ghcr.yml up -d --no-build
+```
+
+For details on compatibility, validation scope and rollback tags, see [Rust migration](rust/README.md).
 
 ```bash
 git clone git@github.com:cyberianin/smotritel.git
@@ -425,7 +434,7 @@ The Hub stores durable state in SQLite: selected server, latest node health
 and latency, and an audit log for restart and Fail2Ban actions. Docker Compose
 mounts this database in the `smotritel_data` volume.
 
-## Local Development
+## Legacy Python development (reference only)
 
 Windows PowerShell:
 

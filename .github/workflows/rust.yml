@@ -1,0 +1,76 @@
+name: CI/CD
+on:
+  push:
+    branches: [main, rust]
+  pull_request:
+    branches: [main, rust]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: smotritel-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build runtime and execute Rust unit tests
+        run: |
+          docker build --target build -t smotritel-rust-build .
+          docker run --rm smotritel-rust-build cargo test --release
+          docker build --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" --label "org.opencontainers.image.revision=${GITHUB_SHA}" -t smotritel-rust-agent .
+      - name: API and resource budget smoke test
+        run: bash rust/tests/agent-smoke.sh smotritel-rust-agent
+      - name: Telegram hub TLS, Rich Messages and memory smoke test
+        run: bash rust/tests/hub-smoke.sh smotritel-rust-agent
+      - name: Upload resource measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-measurements
+          path: |
+            rust-memory.tsv
+            rust-hub-memory.tsv
+            rust-hub-events.jsonl
+          if-no-files-found: ignore
+      - name: Export verified image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: docker save smotritel-rust-agent | gzip -1 > verified-image.tar.gz
+      - name: Upload verified image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-image
+          path: verified-image.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-image
+      - name: Load verified image and publish to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gzip -dc verified-image.tar.gz | docker load
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          docker tag smotritel-rust-agent "$image:sha-$GITHUB_SHA"
+          docker tag smotritel-rust-agent "$image:latest"
+          docker push "$image:sha-$GITHUB_SHA"
+          docker push "$image:latest"
+          printf 'Published `%s:sha-%s` and `%s:latest`\n' "$image" "$GITHUB_SHA" "$image" >> "$GITHUB_STEP_SUMMARY"
