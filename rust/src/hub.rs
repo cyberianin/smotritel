@@ -19,7 +19,7 @@ fn target_value(id:&str,key:&str,yaml:&Yaml,legacy:bool)->Option<String> {
     let old=if legacy {env::var(format!("SERVER_{id}_{key}")).ok()}else{None};
     old.filter(|s|!s.trim().is_empty())
         .or_else(||env::var(server_key(id,key)).ok().filter(|s|!s.trim().is_empty()))
-        .or_else(||yaml.get(key.to_ascii_lowercase()).and_then(scalar).filter(|s|!s.trim().is_empty()))
+        .or_else(||yaml.get(key.to_ascii_lowercase().as_str()).and_then(scalar).filter(|s|!s.trim().is_empty()))
 }
 fn targets(c:&Config)->Result<Vec<Target>> {
     let yaml=c.yaml().get("servers").and_then(Yaml::as_sequence).filter(|v|!v.is_empty());
@@ -100,7 +100,7 @@ impl Hub {
         Ok(Self{targets:targets(c)?,lang:c.value("app_lang","APP_LANG","en"),panic:true,db,alerts:HashMap::new(),
             self_name:c.value("self_container_name","SMOTRITEL_CONTAINER_NAME","Smotritel"),
             socket:c.value("f2b_sock_path","F2B_SOCK_PATH","/var/run/fail2ban/fail2ban.sock"),
-            report_every:Duration::from_secs(c.positive("monitor_interval_hours","MONITOR_INTERVAL_HOURS",1).saturating_mul(3600)),
+            report_every:Duration::from_secs(c.positive("monitor_interval_hours","MONITOR_INTERVAL_HOURS",1).min(8760)*3600),
             check_every:if matches!(enabled.to_lowercase().as_str(),"1"|"true"|"yes"|"on"){Some(Duration::from_secs(alert_setting(c,"check_interval_seconds","ALERT_CHECK_INTERVAL_SECONDS",60)))}else{None},
             fast_attempts:alert_setting(c,"fast_attempts","ALERT_FAST_ATTEMPTS",3),
             fast_interval:Duration::from_secs(alert_setting(c,"fast_interval_seconds","ALERT_FAST_INTERVAL_SECONDS",60)),

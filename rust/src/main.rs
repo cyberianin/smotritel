@@ -1,4 +1,5 @@
 mod config;
+mod hub;
 mod docker;
 mod fail2ban;
 mod http;

@@ -19,7 +19,7 @@ pub fn request(url: &str, socket: Option<&str>, method: &str, token: Option<&str
     easy.connect_timeout(Duration::from_secs(3)).map_err(err)?;
     easy.timeout(Duration::from_secs(seconds)).map_err(err)?;
     easy.follow_location(false).map_err(err)?;
-    easy.nosignal(true).map_err(err)?;
+    easy.signal(false).map_err(err)?;
     if let Some(path) = socket {
         easy.proxy("").map_err(err)?;
         easy.unix_socket_path(Some(path)).map_err(err)?;
