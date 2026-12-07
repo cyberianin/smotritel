@@ -1,26 +1,29 @@
-# Rust migration (in progress)
+# Smotritel Rust migration
 
-This is the first agent-side implementation, not a feature-complete hub replacement.
-The root Dockerfile and compose deployment continue to run the original Python
-implementation until feature parity and resource validation are established.
+The Rust runtime supports agent, Telegram hub, Discord hub and combined hub.
+The root Python deployment is retained as a rollback path until validation
+passes; the opt-in Compose overrides use the Rust Dockerfile.
 
-Build agent image: `docker build -t smotritel:rust-agent rust`.
-Run it via the existing compose configuration using an override that changes
-`build.context` to `./rust`, with MODE=agent, the same private agent token,
-host mounts and network policy. Do not use the Rust image for MODE=hub yet.
+For an agent:
+`docker compose -f docker-compose.yml -f compose.rust-agent.yml up -d --build`
 
-Implemented: authenticated v1/legacy API, local Linux metrics, Docker list,
-logs/restart, Fail2Ban socket commands, basic agent YAML/env settings. Docker
-logs and JSON responses have explicit size bounds; oversize responses return
-errors rather than consuming unbounded RAM. Host root disk is measured via
-/hostfs. The self-restart guard resolves the container identity before acting.
+For a hub:
+`docker compose -f docker-compose.yml -f compose.rust-hub.yml up -d --build`
 
-Pending: Telegram and Discord hub, remote targets, persistent SQLite selection
-and audit, node alerts, hourly reporting, UI parity, integration and memory
-measurements, lockfile, final root Docker/compose migration. No claim of
-compilation or resource compliance until the checks run on a Linux Docker host.
+Existing environment variables, API paths and SQLite schema remain supported.
+Mount an existing YAML configuration into /app if required. The opt-in overrides
+use a 32 MiB safety cap without swap, not the acceptance threshold.
 
-Budgets (working-set measurement using cgroup v2 memory.current minus
-inactive_file, plus process RSS as a secondary metric): at most 10 MiB idle,
-20 MiB during report generation and delivery. A hard Docker limit is not proof
-of compliance. Test both modes and enabled frontend combinations.
+The CI suite checks the agent HTTP contract and memory. The Telegram hub
+fixture uses an isolated loopback HTTPS Bot API, a temporary CA and dummy
+credentials to test native Rich Messages, authorization, scheduled reports
+and working-set limits without contacting Telegram. An explicit
+TELEGRAM_API_BASE override is restricted to loopback HTTPS or the default
+official endpoint; SMOTRITEL_LOOPBACK_CA_FILE only applies to loopback HTTPS.
+MONITOR_INTERVAL_SECONDS optionally overrides the hourly report interval.
+
+Acceptance: <=10 MiB idle and <=20 MiB active working set (cgroup v2
+memory.current minus inactive_file). A hard limit or passing a short
+synthetic test is not evidence of live Discord/TG reliability. Live frontend
+integration, mixed-mode memory, prolonged workload, lockfile and deployment
+cutover remain separate release gates.

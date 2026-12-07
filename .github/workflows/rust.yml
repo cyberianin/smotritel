@@ -7,6 +7,7 @@ on:
       - 'rust/**'
       - '.github/workflows/rust.yml'
       - 'compose.rust-agent.yml'
+      - 'compose.rust-hub.yml'
 permissions:
   contents: read
 jobs:
@@ -21,10 +22,15 @@ jobs:
           docker build -t smotritel-rust-agent rust
       - name: API and resource budget smoke test
         run: bash rust/tests/agent-smoke.sh smotritel-rust-agent
+      - name: Telegram hub TLS, Rich Messages and memory smoke test
+        run: bash rust/tests/hub-smoke.sh smotritel-rust-agent
       - name: Upload resource measurements
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: agent-memory
-          path: rust-memory.tsv
+          path: |
+            rust-memory.tsv
+            rust-hub-memory.tsv
+            rust-hub-events.jsonl
           if-no-files-found: ignore

@@ -9,7 +9,7 @@ struct Menu {
     expires:Instant,
 }
 pub struct Telegram {
-    token:String, admins:Vec<i64>,offset:i64,nonce:u64,
+    token:String, base:String, admins:Vec<i64>,offset:i64,nonce:u64,
     menus:HashMap<i64,Menu>, pending:HashMap<i64,(i64,String,Instant)>,
 }
 fn button(text:impl Into<String>,data:impl Into<String>)->Value {
@@ -49,19 +49,25 @@ impl Telegram {
         if !token.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b':'|b'_'|b'-')){return Err("invalid Telegram token format".into());}
         let admins=hub::admins(c,"bot_admin_ids",&["BOT_ADMIN_IDS","TG_ADMIN_IDS"])?;
         if admins.is_empty(){return Err("Telegram requires explicit administrator IDs".into());}
-        Ok(Self{token,admins,offset:0,nonce:0,menus:HashMap::new(),pending:HashMap::new()})
+        let base=std::env::var("TELEGRAM_API_BASE").unwrap_or_else(|_|"https://api.telegram.org".into());
+        let base=base.trim_end_matches('/').to_owned();
+        if base!="https://api.telegram.org" && !base.strip_prefix("https://127.0.0.1:").is_some_and(|p|p.parse::<u16>().is_ok_and(|n|n>0)){
+            return Err("TELEGRAM_API_BASE must be Telegram or an explicit loopback HTTPS endpoint".into());
+        }
+        let nonce=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_|"invalid system clock")?.as_nanos() as u64;
+        Ok(Self{token,base,admins,offset:0,nonce,menus:HashMap::new(),pending:HashMap::new()})
     }
     fn api(&self,method:&str,body:&Value,timeout:u64)->Result<Value>{
         let payload=serde_json::to_vec(body).map_err(|_|"invalid Telegram payload")?;
         // Never log the full curl error: the URL embeds the bot credential.
-        let (status,bytes)=http::request(&format!("https://api.telegram.org/bot{}/{}",self.token,method),None,"POST",None,Some(&payload),timeout,262144)
+        let (status,bytes)=http::request(&format!("{}/bot{}/{}",self.base,self.token,method),None,"POST",None,Some(&payload),timeout,262144)
             .map_err(|_|format!("Telegram {method} transport error"))?;
         let mut v:Value=serde_json::from_slice(&bytes).map_err(|_|format!("Telegram {method}: invalid JSON"))?;
         if status!=200||v["ok"]!=true{return Err(format!("Telegram {method}: HTTP {status}, error {}",v["error_code"]));}
         Ok(v["result"].take())
     }
     pub fn start(&self)->Result<()> {
-        self.api("deleteWebhook",&json!({"drop_pending_updates":true}),10)?;
+        self.api("deleteWebhook",&json!({"drop_pending_updates":false}),10)?;
         eprintln!("Smotritel Telegram frontend ready");
         Ok(())
     }

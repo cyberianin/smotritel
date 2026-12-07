@@ -24,6 +24,9 @@ pub fn request_auth(url: &str, socket: Option<&str>, method: &str, authorization
     easy.timeout(Duration::from_secs(seconds)).map_err(err)?;
     easy.follow_location(false).map_err(err)?;
     easy.signal(false).map_err(err)?;
+    if url.starts_with("https://127.0.0.1:") {
+        if let Ok(path)=std::env::var("SMOTRITEL_LOOPBACK_CA_FILE") { easy.cainfo(&path).map_err(err)?; }
+    }
     easy.useragent("Smotritel (https://github.com/cyberianin/smotritel, 0.3.0)").map_err(err)?;
     if let Some(path) = socket {
         easy.proxy("").map_err(err)?;

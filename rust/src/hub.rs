@@ -100,7 +100,7 @@ impl Hub {
         Ok(Self{targets:targets(c)?,lang:c.value("app_lang","APP_LANG","en"),panic:true,db,alerts:HashMap::new(),
             self_name:c.value("self_container_name","SMOTRITEL_CONTAINER_NAME","Smotritel"),
             socket:c.value("f2b_sock_path","F2B_SOCK_PATH","/var/run/fail2ban/fail2ban.sock"),
-            report_every:Duration::from_secs(c.positive("monitor_interval_hours","MONITOR_INTERVAL_HOURS",1).min(8760)*3600),
+            report_every:Duration::from_secs(c.positive("monitor_interval_seconds","MONITOR_INTERVAL_SECONDS",c.positive("monitor_interval_hours","MONITOR_INTERVAL_HOURS",1).min(8760)*3600).clamp(5,31536000)),
             check_every:if matches!(enabled.to_lowercase().as_str(),"1"|"true"|"yes"|"on"){Some(Duration::from_secs(alert_setting(c,"check_interval_seconds","ALERT_CHECK_INTERVAL_SECONDS",60)))}else{None},
             fast_attempts:alert_setting(c,"fast_attempts","ALERT_FAST_ATTEMPTS",3),
             fast_interval:Duration::from_secs(alert_setting(c,"fast_interval_seconds","ALERT_FAST_INTERVAL_SECONDS",60)),
