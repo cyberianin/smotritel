@@ -83,10 +83,10 @@ impl Telegram {
         self.api("sendRichMessage",&payload,10)?;
         Ok(())
     }
-    pub fn report(&self,hub:&Hub,id:&str){
+    pub fn report(&self,hub:&Hub,id:&str,status:&Result<Value>){
         let title=hub.tr("Scheduled report","Плановый отчёт");
-        let (html,plain)=match hub.status(id){
-            Ok(v)=>(status_html(title,&v),format!("{title}: {}",hub::format_status(&v))),
+        let (html,plain)=match status{
+            Ok(v)=>(status_html(title,v),format!("{title}: {}",hub::format_status(v))),
             Err(_)=>(format!("<h2>{}</h2><p>{}: unavailable</p>",escape(title),escape(id)),format!("{title}: {id}: unavailable"))
         };
         for &admin in &self.admins{

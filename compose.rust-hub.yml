@@ -1,4 +1,4 @@
-# Experimental Telegram-only Rust hub. Discord is not supported yet.
+# Experimental Rust hub, opt-in until parity and memory tests pass.
 services:
   smotritel:
     build:

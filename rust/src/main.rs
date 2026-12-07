@@ -1,6 +1,7 @@
 mod config;
 mod hub;
 mod telegram;
+mod discord;
 mod runtime;
 mod docker;
 mod fail2ban;
