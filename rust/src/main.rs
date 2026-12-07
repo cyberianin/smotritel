@@ -1,5 +1,7 @@
 mod config;
 mod hub;
+mod telegram;
+mod runtime;
 mod docker;
 mod fail2ban;
 mod http;
@@ -75,7 +77,7 @@ fn run() -> http::Result<()> {
     let config=Config::load()?;
     let mode=config.value("mode","MODE","hub");
     if mode.trim().to_ascii_lowercase()!="agent" {
-        return Err("Rust hub is not yet implemented; use the existing hub image".into());
+        return runtime::run(&config);
     }
     let token=config.value("api_token","API_TOKEN","");
     if token.trim().is_empty() { return Err("MODE=agent requires API_TOKEN".into()); }
