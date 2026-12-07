@@ -27,3 +27,21 @@ memory.current minus inactive_file). A hard limit or passing a short
 synthetic test is not evidence of live Discord/TG reliability. Live frontend
 integration, mixed-mode memory, prolonged workload, lockfile and deployment
 cutover remain separate release gates.
+
+## Container publication
+
+On main, the CI/CD workflow builds and tests the Rust image, including agent
+and Telegram hub memory gates. Only a successful verification job exports the
+exact tested image to a separate publishing job. That job publishes it to
+`ghcr.io/cyberianin/smotritel:latest` and
+`ghcr.io/cyberianin/smotritel:sha-<full-commit-sha>`. Pull requests and the
+rust branch never publish images. The default image is Linux/amd64, matching
+the CI runner. GHCR access depends on package visibility and permissions.
+No automatic deployment to a production host is performed.
+
+For a registry-based installation, preserve the existing environment,
+host mounts and named SQLite volume, and use the explicit registry override:
+`docker compose -f docker-compose.yml -f compose.ghcr.yml pull`
+then
+`docker compose -f docker-compose.yml -f compose.ghcr.yml up -d --no-build`.
+Set SMOTRITEL_IMAGE to a tested SHA tag or digest to pin or roll back.

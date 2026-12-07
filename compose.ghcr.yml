@@ -1,0 +1,8 @@
+# Use with docker-compose.yml. Pull the published Rust runtime, never build locally.
+services:
+  smotritel:
+    image: ${SMOTRITEL_IMAGE:-ghcr.io/cyberianin/smotritel:latest}
+    pull_policy: always
+    init: true
+    mem_limit: 32m
+    memswap_limit: 32m
