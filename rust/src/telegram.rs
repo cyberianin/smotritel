@@ -28,6 +28,20 @@ fn chunks(text:&str,max:usize)->Vec<&str>{
     if start<text.len(){out.push(&text[start..]);}
     out
 }
+fn escape(s:&str)->String{
+    let mut out=String::with_capacity(s.len());
+    for c in s.chars(){
+        match c{'&'=>out.push_str("&amp;"),'<'=>out.push_str("&lt;"),'>'=>out.push_str("&gt;"),'"'=>out.push_str("&quot;"),_=>out.push(c)}
+    }
+    out
+}
+fn status_html(title:&str,v:&Value)->String{
+    let field=|k:&str|escape(v[k].as_str().unwrap_or("—"));
+    let number=|k:&str|v[k].as_f64().map(|n|format!("{n:.1}")).unwrap_or_else(||"—".into());
+    format!("<h2>{}</h2><p><b>{}</b></p><table><tr><th>Metric</th><th>Value</th></tr><tr><td>Uptime</td><td>{}</td></tr><tr><td>CPU</td><td>{}%</td></tr><tr><td>RAM</td><td>{} / {} GiB ({}%)</td></tr><tr><td>Disk</td><td>{} / {} GiB ({}%)</td></tr><tr><td>Ping</td><td>{}</td></tr></table>",
+        escape(title),field("host_name"),field("uptime"),number("cpu_percent"),number("ram_used_gb"),number("ram_total_gb"),number("ram_percent"),
+        number("disk_used_gb"),number("disk_total_gb"),number("disk_percent"),field("ping"))
+}
 impl Telegram {
     pub fn new(c:&Config)->Result<Self>{
         let token=hub::token(c,"bot_token",&["BOT_TOKEN","TG_BOT_TOKEN"]);
@@ -61,6 +75,28 @@ impl Telegram {
             self.api("sendMessage",&payload,10)?;
         }
         Ok(())
+    }
+    fn rich(&self,chat:i64,html:&str,keyboard:Option<Value>)->Result<()>{
+        if html.chars().count()>30000{return Err("Rich message exceeds local size bound".into());}
+        let mut payload=json!({"chat_id":chat,"rich_message":{"html":html,"skip_entity_detection":true}});
+        if let Some(k)=keyboard{payload["reply_markup"]=k;}
+        self.api("sendRichMessage",&payload,10)?;
+        Ok(())
+    }
+    pub fn report(&self,hub:&Hub,id:&str){
+        let title=hub.tr("Scheduled report","Плановый отчёт");
+        let (html,plain)=match hub.status(id){
+            Ok(v)=>(status_html(title,&v),format!("{title}: {}",hub::format_status(&v))),
+            Err(_)=>(format!("<h2>{}</h2><p>{}: unavailable</p>",escape(title),escape(id)),format!("{title}: {id}: unavailable"))
+        };
+        for &admin in &self.admins{
+            if let Err(e)=self.rich(admin,&html,None){
+                // Retry using plain text only on a definite API rejection, not an
+                // ambiguous transport failure that may already have delivered.
+                if e.contains("HTTP 400,")||e.contains("HTTP 404,"){let _=self.send(admin,&plain,None);}
+                else{eprintln!("Telegram rich report: {e}");}
+            }
+        }
     }
     pub fn broadcast(&self,text:&str,keyboard:Option<Value>){
         for &id in &self.admins{
@@ -126,7 +162,7 @@ impl Telegram {
         }
         match text{
             "/start"=>self.send(chat,hub.tr("Smotritel is online. Server control panel is active.","Смотритель на связи. Пульт управления сервером активирован."),Some(Self::keyboard(hub,&actor))),
-            "/status"|"📊 Status"=>self.send(chat,&hub::format_status(&hub.status(&server)?),None),
+            "/status"|"📊 Status"=>{let v=hub.status(&server)?;let html=status_html(hub.tr("Server status","Статус сервера"),&v);self.rich(chat,&html,None)},
             "/servers"|"🖥 Servers"=>self.send(chat,&hub.servers(),None),
             "/docker"|"📦 Docker"=>self.open_menu(hub,user,chat,server,false),
             "/logs"|"📋 Logs"=>self.open_menu(hub,user,chat,server,true),
@@ -182,7 +218,7 @@ impl Telegram {
                 let logs_only=m.logs_only;
                 match *action{
                     "s" if !logs_only=>self.send(chat,&format!("{name} | {status}"),Some(inline(vec![vec![button("Logs",format!("d:{n}:l:{i}")),button("Restart",format!("d:{n}:r:{i}"))],vec![button("Back",format!("d:{n}:p:{}",i/PAGE))]]))),
-                    "s"|"l"=>{let v=hub.call(&server,"logs",&name,&[])?;self.send(chat,v["logs"].as_str().filter(|s|!s.is_empty()).unwrap_or("No logs returned."),None)}
+                    "s"|"l"=>{let v=hub.call(&server,"logs",&name,&[])?;self.rich(chat,&format!("<h3>{}</h3><pre>{}</pre>",escape(&name),escape(v["logs"].as_str().filter(|s|!s.is_empty()).unwrap_or("No logs returned."))),None)}
                     "r" if !logs_only=>{
                         self.menus.remove(&user);
                         self.send(chat,&hub::format_result(&hub.mutate(&actor,&server,"restart",&name,&[])?),None)
@@ -223,6 +259,8 @@ impl Telegram {
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn escapes_untrusted_content(){assert_eq!(escape("<a>&\""),"&lt;a&gt;&amp;&quot;");}
+    #[test]fn status_uses_table(){let v=json!({"host_name":"<host>","cpu_percent":1.0});let s=status_html("Status",&v);assert!(s.contains("<table>")&&s.contains("&lt;host&gt;")&&!s.contains("<host>"));}
     #[test]fn chunks_utf16(){assert_eq!(chunks("a😀б",2),vec!["a","😀","б"]);}
     #[test]fn callback_lengths(){assert!(format!("d:{}:r:{}",u64::MAX,MAX_CONTAINERS).len()<=64);}
 }

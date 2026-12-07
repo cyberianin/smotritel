@@ -12,8 +12,7 @@ pub fn run(config:&Config)->Result<()> {
     loop {
         if Instant::now()>=report_at {
             for id in &ids {
-                let report=hub::report(&hub,id);
-                telegram.broadcast(&report,None);
+                telegram.report(&hub,id);
             }
             report_at=Instant::now()+hub.report_every;
         }
