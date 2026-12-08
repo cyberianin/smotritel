@@ -1,6 +1,8 @@
 # Smotritel
 
-Package version: **0.3.0** (Rust). The default Docker build runs the native Rust runtime; Python sources are retained for migration reference.
+Package version: **0.3.0** (Rust, edition 2021). The Rust runtime is the default on `main` since the [migration merge](https://github.com/cyberianin/smotritel/pull/2). The production image runs a native binary on Debian Bookworm Slim; it does not include Python. The old Python 0.1.0 package is retained for historical reference.
+
+[Changelog](CHANGELOG.md) · [Rust runtime, testing and migration](rust/README.md)
 
 Maintainer: [cyberianin](https://github.com/cyberianin).
 
@@ -22,7 +24,9 @@ Repository: [cyberianin/smotritel](https://github.com/cyberianin/smotritel.git)
 - Docker container logs.
 - Docker container restart, with protection against restarting Smotritel itself.
 - Fail2Ban banned IP view and unban actions through the host Unix socket.
-- Telegram, Discord, or both frontends.
+- Telegram long polling, Discord Gateway, or both frontends.
+- Native Telegram Rich Messages for status, scheduled reports and logs.
+- Bounded HTTP responses, request bodies and configuration; release binary optimized for size.
 - Single local host mode or multi-server `hub`/`agent` mode.
 - Availability alerts when a target becomes unavailable.
 - Versioned authenticated agent API under `/v1`.
@@ -59,31 +63,38 @@ not a replacement for TLS.
 
 ## Install
 
-The default Dockerfile builds Rust. After successful main-branch CI/CD, the prebuilt image is available via GHCR. To avoid compiling on the server, use:
+For Linux/amd64 production hosts, use the prebuilt GHCR image. Docker and the Compose plugin are required; neither Rust nor Python is required on the host.
 
 ```bash
-docker compose -f docker-compose.yml -f compose.ghcr.yml pull
-docker compose -f docker-compose.yml -f compose.ghcr.yml up -d --no-build
-```
-
-For details on compatibility, validation scope and rollback tags, see [Rust migration](rust/README.md).
-
-```bash
-git clone git@github.com:cyberianin/smotritel.git
+git clone https://github.com/cyberianin/smotritel.git
 cd smotritel
 cp .env.example .env
+chmod 600 .env
 nano .env
-docker compose up --build -d
+docker compose -f docker-compose.yml -f compose.ghcr.yml pull
+docker compose -f docker-compose.yml -f compose.ghcr.yml up -d --no-build
 docker compose logs -f
 ```
 
-Update from Git:
+Set `SMOTRITEL_IMAGE` in the shell or the existing `.env` to an exact tested tag (`ghcr.io/cyberianin/smotritel:sha-<full-commit-sha>`) or digest for repeatable deployment. The default `latest` tag moves after successful main-branch verification and publication.
+
+The GHCR Compose override applies `init: true`, a 32 MiB memory ceiling and an equal memory+swap limit (no additional swap). The CI working-set targets are 10 MiB idle and 20 MiB active for the agent and isolated Telegram hub. These are test acceptance thresholds, not a guarantee for every production workload.
+
+For an existing deployment, preserve the current Compose project name, configuration, tokens, host mounts and named SQLite volume. Back up the database consistently (including WAL state, or use SQLite's backup API) before replacing the container; never run two polling hubs with the same Telegram token.
+
+Update the checkout and registry image:
 
 ```bash
-git pull origin main
-docker compose up --build -d
-docker compose logs -f
+git pull --ff-only origin main
+docker compose -f docker-compose.yml -f compose.ghcr.yml pull
+docker compose -f docker-compose.yml -f compose.ghcr.yml up -d --no-build
+docker compose ps
+docker compose logs --tail=100 smotritel
 ```
+
+If `SMOTRITEL_IMAGE` is pinned, change it deliberately before pulling. Roll back by restoring a previously verified image reference and, if needed, a compatible database backup; the current root Dockerfile no longer builds Python. Do not remove the data volume with `down -v`.
+
+Local source builds remain available through `docker compose up -d --build`; use the registry path in production to avoid compilation on small servers.
 
 ## Single-Server Setup
 
@@ -129,17 +140,12 @@ F2B_SOCK_PATH=/var/run/fail2ban/fail2ban.sock
 DB_PATH=/data/smotritel.sqlite3
 ```
 
-Start it:
+Start it using the registry deployment in [Install](#install).
+
+The agent listens on `0.0.0.0:8799` by default. Allow access only from the hub's trusted private network address or through a TLS reverse proxy. For example, replace `HUB_PRIVATE_IP` below with the actual private IP before running:
 
 ```bash
-docker compose up --build -d
-docker compose logs -f
-```
-
-Open the agent port. The default is `8799/tcp`:
-
-```bash
-sudo ufw allow 8799/tcp
+sudo ufw allow from HUB_PRIVATE_IP to any port 8799 proto tcp
 sudo ufw status
 ```
 
@@ -152,7 +158,7 @@ ss -tulpn | grep 8799
 Test the API from a machine that must reach the agent:
 
 ```bash
-curl -H "Authorization: Bearer replace-with-long-random-secret" http://SERVER_IP:8799/status
+curl -H "Authorization: Bearer replace-with-long-random-secret" http://SERVER_IP:8799/v1/status
 ```
 
 Expected shape:
@@ -179,7 +185,7 @@ DISCORD_BOT_TOKEN=
 DISCORD_ADMIN_IDS=
 ```
 
-`smotritel.yml` on the hub server:
+`smotritel.yml` on the hub server (keep permissions restrictive):
 
 ```yaml
 mode: hub
@@ -204,7 +210,16 @@ alerts:
   slow_interval_seconds: 300
 ```
 
-The `token` in `smotritel.yml` must match `API_TOKEN` on the matching agent.
+The `token` in `smotritel.yml` must match `API_TOKEN` on the matching agent. The base Compose file does not mount YAML configuration automatically. If you use YAML, create `compose.config.yml` beside it:
+
+```yaml
+services:
+  smotritel:
+    volumes:
+      - ./smotritel.yml:/app/smotritel.yml:ro
+```
+
+Include `-f compose.config.yml` after the other Compose files in every deployment command. With `CONFIG_FILE=smotritel.yml`, the runtime reads it from `/app`. Alternatively, configure all remote targets using `.env`.
 
 ## Remote Servers Through `.env`
 
@@ -258,17 +273,19 @@ If the agent should be reachable only through Caddy, close external `8799/tcp` a
 
 ## Full `.env` Reference
 
-These keys are read by `src/smotritel/config.py`:
+These keys are read by the Rust runtime (`rust/src/config.rs`, `hub.rs`, `runtime.rs`, `main.rs` and frontend modules):
 
 ```env
 MODE=hub
 APP_LANG=ru
 MONITOR_INTERVAL_HOURS=1
+# MONITOR_INTERVAL_SECONDS=3600
 CONFIG_FILE=smotritel.yml
 
 SERVER_ID=local
 SERVER_NAME=Server
 SMOTRITEL_CONTAINER_NAME=Smotritel
+DB_PATH=/data/smotritel.sqlite3
 
 PORT=8799
 API_TOKEN=
@@ -299,7 +316,9 @@ Notes:
 
 - `MODE`: `hub` or `agent`; unknown values fall back to `hub`.
 - `APP_LANG`: `ru` or `en`; unknown values fall back to `en`.
-- `CONFIG_FILE`: explicit YAML file. If empty, the code tries `smotritel.yml`, then `smotritel.yaml`.
+- `CONFIG_FILE`: explicit YAML file. If empty, the runtime tries `smotritel.yml`, then `smotritel.yaml`. YAML input is limited to 256 KiB.
+- `DB_PATH`: hub SQLite database path; preserve its volume on upgrades.
+- `MONITOR_INTERVAL_SECONDS`: optional report interval override; the runtime clamps the interval to 5–31,536,000 seconds.
 - `API_TOKEN`: required only for `MODE=agent`.
 - `BOT_TOKEN` and `BOT_ADMIN_IDS`: Telegram hub frontend.
 - `TG_BOT_TOKEN` and `TG_ADMIN_IDS`: legacy Telegram names, still supported.
@@ -314,6 +333,7 @@ These keys are read from YAML:
 mode: hub
 app_lang: ru
 monitor_interval_hours: 1
+# monitor_interval_seconds: 3600
 server_id: local
 server_name: Server
 self_container_name: Smotritel
@@ -342,7 +362,7 @@ discord_admin_ids: []
 f2b_sock_path: /var/run/fail2ban/fail2ban.sock
 ```
 
-Environment variables override matching YAML values. Remote server values can also be overridden through `SERVER_<SAFE_ID>_TOKEN`, `SERVER_<SAFE_ID>_URL`, and `SERVER_<SAFE_ID>_NAME`.
+Nonempty environment variables override matching YAML values for ordinary scalar settings; frontend credentials and remote target lists also have dedicated parsing rules. Remote server values can also be overridden through `SERVER_<SAFE_ID>_TOKEN`, `SERVER_<SAFE_ID>_URL`, and `SERVER_<SAFE_ID>_NAME`.
 
 ## Troubleshooting
 
@@ -353,7 +373,6 @@ Usually the agent is not running, listens on another port, or the port is blocke
 ```bash
 docker compose logs -f
 ss -tulpn | grep 8799
-sudo ufw allow 8799/tcp
 sudo ufw status
 ```
 
@@ -434,7 +453,25 @@ The Hub stores durable state in SQLite: selected server, latest node health
 and latency, and an audit log for restart and Fail2Ban actions. Docker Compose
 mounts this database in the `smotritel_data` volume.
 
+## Rust development and CI/CD
+
+From the repository root, using the same build environment as CI:
+
+```bash
+docker build --target build -t smotritel-rust-build .
+docker run --rm smotritel-rust-build cargo test --release
+docker build -t smotritel-rust-agent .
+bash rust/tests/agent-smoke.sh smotritel-rust-agent
+bash rust/tests/hub-smoke.sh smotritel-rust-agent
+```
+
+The smoke scripts require Linux, Docker, cgroup v2, curl, jq, OpenSSL and Python 3 for the isolated Telegram test fixture only. With a native Rust 1.85+ toolchain and system libcurl/SQLite development packages, use `cargo test --manifest-path rust/Cargo.toml --release` or `cargo build --manifest-path rust/Cargo.toml --release`.
+
+CI verifies `main`, `rust` and their pull requests. Only a successful non-PR run on `main` publishes the exact tested image to GHCR as `latest` and `sha-<full-commit-sha>`. This does not deploy to hosts automatically. See [validation scope and known limitations](rust/README.md).
+
 ## Legacy Python development (reference only)
+
+These commands are only for historical Python tests, not for the supported Rust runtime or deployment.
 
 Windows PowerShell:
 

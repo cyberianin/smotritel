@@ -1,4 +1,4 @@
-# Explicit opt-in during migration. The existing hub remains unchanged.
+# Local Rust source-build override for agent mode; use compose.ghcr.yml for registry deployment.
 services:
   smotritel:
     build:

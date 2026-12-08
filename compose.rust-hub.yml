@@ -1,4 +1,4 @@
-# Experimental Rust hub, opt-in until parity and memory tests pass.
+# Local Rust source-build override for hub mode; use compose.ghcr.yml for registry deployment.
 services:
   smotritel:
     build:
